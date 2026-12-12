@@ -33,6 +33,7 @@ import TalkToUs from './components/TalkToUs';
 import TestimonialsSection from './components/TestimonialsSection';
 import ErrorBoundary from './components/ErrorBoundary';
 import DashboardLayout from './components/DashboardLayout';
+import InvestorDocumentGate from './components/InvestorDocumentGate';
 
 export default function App() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
@@ -174,6 +175,10 @@ function AppContent({ user, userProfile }: { user: FirebaseUser | null, userProf
                     location.pathname.startsWith('/cooperative') || 
                     location.pathname.startsWith('/buy-rice') || 
                     location.pathname.startsWith('/training') ||
+                    location.pathname.startsWith('/contract') ||
+                    location.pathname.startsWith('/kyc') ||
+                    location.pathname.startsWith('/agreement') ||
+                    location.pathname.startsWith('/certificate') ||
                     location.pathname.startsWith('/admin');
 
   return (
@@ -190,27 +195,79 @@ function AppContent({ user, userProfile }: { user: FirebaseUser | null, userProf
             <Route path="/contact" element={<Contact />} />
             <Route path="/cooperative-info" element={<CooperativeLanding />} />
             <Route path="/investment-info" element={<InvestmentLanding />} />
-            <Route path="/contract" element={<ContractForm user={user} profile={userProfile} />} />
-            <Route path="/kyc" element={<Kyc user={user} profile={userProfile} />} />
-            <Route path="/agreement" element={<AgreementForm user={user} profile={userProfile} />} />
-            <Route path="/certificate" element={<CertificateForm user={user} profile={userProfile} />} />
             <Route path="/payment-status" element={<PaymentStatus />} />
             <Route path="/login" element={user ? <Navigate to="/dashboard" /> : <Login />} />
             <Route
               path="/admin"
               element={
                 user && userProfile?.role === 'admin'
-                  ? <DashboardLayout><Admin currentUser={user} profile={userProfile} /></DashboardLayout>
+                  ? <DashboardLayout user={user} profile={userProfile}><Admin currentUser={user} profile={userProfile} /></DashboardLayout>
                   : <Navigate to="/login" />
               }
             />
             
-            {/* Protected Routes */}
-            <Route path="/dashboard" element={user ? <DashboardLayout><Dashboard user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
-            <Route path="/invest" element={user ? <DashboardLayout><Investment user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
-            <Route path="/cooperative" element={user ? <DashboardLayout><Cooperative user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
-            <Route path="/buy-rice" element={user ? <DashboardLayout><BuyRice user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
-            <Route path="/training" element={user ? <DashboardLayout><Training user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
+            {/* Protected Authenticated Routes */}
+            <Route path="/dashboard" element={user ? <DashboardLayout user={user} profile={userProfile}><Dashboard user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
+            <Route path="/invest" element={user ? <DashboardLayout user={user} profile={userProfile}><Investment user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
+            <Route
+              path="/contract"
+              element={
+                user ? (
+                  <DashboardLayout user={user} profile={userProfile}>
+                    <InvestorDocumentGate user={user} profile={userProfile} requiredStep={1}>
+                      <ContractForm user={user} profile={userProfile} />
+                    </InvestorDocumentGate>
+                  </DashboardLayout>
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/kyc"
+              element={
+                user ? (
+                  <DashboardLayout user={user} profile={userProfile}>
+                    <InvestorDocumentGate user={user} profile={userProfile} requiredStep={2}>
+                      <Kyc user={user} profile={userProfile} />
+                    </InvestorDocumentGate>
+                  </DashboardLayout>
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/agreement"
+              element={
+                user ? (
+                  <DashboardLayout user={user} profile={userProfile}>
+                    <InvestorDocumentGate user={user} profile={userProfile} requiredStep={3}>
+                      <AgreementForm user={user} profile={userProfile} />
+                    </InvestorDocumentGate>
+                  </DashboardLayout>
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/certificate"
+              element={
+                user ? (
+                  <DashboardLayout user={user} profile={userProfile}>
+                    <InvestorDocumentGate user={user} profile={userProfile} requiredStep={4}>
+                      <CertificateForm user={user} profile={userProfile} />
+                    </InvestorDocumentGate>
+                  </DashboardLayout>
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route path="/cooperative" element={user ? <DashboardLayout user={user} profile={userProfile}><Cooperative user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
+            <Route path="/buy-rice" element={user ? <DashboardLayout user={user} profile={userProfile}><BuyRice user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
+            <Route path="/training" element={user ? <DashboardLayout user={user} profile={userProfile}><Training user={user} profile={userProfile} /></DashboardLayout> : <Navigate to="/login" />} />
           </Routes>
         </main>
         {!isAppPage && (

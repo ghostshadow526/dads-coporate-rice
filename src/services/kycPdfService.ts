@@ -428,8 +428,12 @@ export async function downloadCompletedKycPDF(data: KycFormData, filename?: stri
  * Save KYC Submission to Firestore
  */
 export async function saveKycSubmission(uid: string | null, data: KycFormData) {
+  if (!uid) {
+    throw new Error('Please sign in to submit and save your official KYC form.');
+  }
+
   const submissionPayload = {
-    uid: uid || 'guest_' + Date.now(),
+    uid,
     fullName: data.fullName,
     email: data.email,
     phoneNumber: data.phoneNumber,
@@ -469,18 +473,15 @@ export async function saveKycSubmission(uid: string | null, data: KycFormData) {
 
   const docRef = await addDoc(collection(db, 'kycSubmissions'), submissionPayload);
 
-  // If user is authenticated, backfill KYC flag on their profile
-  if (uid) {
-    try {
-      const userRef = doc(db, 'users', uid);
-      await setDoc(userRef, {
-        kycCompleted: true,
-        kycSubmissionId: docRef.id,
-        kycSubmittedAt: Timestamp.now(),
-      }, { merge: true });
-    } catch (e) {
-      console.warn('Could not update user kycCompleted flag:', e);
-    }
+  try {
+    const userRef = doc(db, 'users', uid);
+    await setDoc(userRef, {
+      kycCompleted: true,
+      kycSubmissionId: docRef.id,
+      kycSubmittedAt: Timestamp.now(),
+    }, { merge: true });
+  } catch (e) {
+    console.warn('Could not update user kycCompleted flag:', e);
   }
 
   return { id: docRef.id, ...submissionPayload };
@@ -497,7 +498,14 @@ export async function fetchUserKycSubmission(uid: string): Promise<KycFormData |
     );
     const snapshot = await getDocs(q);
     if (!snapshot.empty) {
-      const d = snapshot.docs[0].data() as any;
+      const sorted = snapshot.docs
+        .map((docSnap) => docSnap.data() as any)
+        .sort((a, b) => {
+          const tA = a.submittedAt?.toMillis ? a.submittedAt.toMillis() : 0;
+          const tB = b.submittedAt?.toMillis ? b.submittedAt.toMillis() : 0;
+          return tB - tA;
+        });
+      const d = sorted[0];
       return {
         ...initialKycFormData,
         ...d,

@@ -31,13 +31,16 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import OnboardingStepStrip from '../components/OnboardingStepStrip';
+import { useOnboardingStatus } from '../hooks/useOnboardingStatus';
 
 interface KycProps {
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
 }
 
 export default function Kyc({ user, profile }: KycProps) {
+  const onboardingStatus = useOnboardingStatus(user, profile);
   const [formData, setFormData] = useState<KycFormData>(initialKycFormData);
   const [submitting, setSubmitting] = useState(false);
   const [submittedData, setSubmittedData] = useState<{ id: string; submittedAt: Date } | null>(null);
@@ -162,11 +165,12 @@ export default function Kyc({ user, profile }: KycProps) {
 
     setSubmitting(true);
     try {
-      const submission = await saveKycSubmission(user ? user.uid : null, formData);
+      const submission = await saveKycSubmission(user.uid, formData);
       setSubmittedData({
         id: submission.id,
         submittedAt: new Date(),
       });
+      await onboardingStatus.refresh();
       setShowAgreementPopup(true);
       toast.success('KYC submitted! Please complete and sign your Joint-Venture Farming Agreement.');
     } catch (error: any) {
@@ -222,9 +226,9 @@ export default function Kyc({ user, profile }: KycProps) {
   if (formData.isPEP) completedCount++;
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans pt-20">
+    <div className="bg-slate-900 text-slate-100 flex flex-col font-sans rounded-2xl overflow-hidden shadow-xl">
       {/* Top Banner & Control Bar */}
-      <section className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 sticky top-16 z-30 shadow-xl backdrop-blur-md">
+      <section className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 sticky top-0 z-30 shadow-xl backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {/* Title & Trust Badges */}
@@ -330,57 +334,15 @@ export default function Kyc({ user, profile }: KycProps) {
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 lg:px-8 py-6 flex flex-col items-center">
         {/* Four-Step Onboarding Flow Strip */}
-        <div className="w-full max-w-5xl mb-4 bg-slate-800/80 border border-white/10 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center flex-wrap gap-2">
-            <Link
-              to={isOnboarding ? '/contract?onboarding=true' : '/contract'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-emerald-400 font-semibold transition-colors"
-            >
-              1. Contract Form
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-brand-orange text-white font-bold">
-              2. KYC Form
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/agreement"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              3. JV Agreement
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/certificate"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              4. Certificate
-            </Link>
-          </div>
-          <span className="text-[11px] text-slate-400">
-            {isOnboarding
-              ? 'Step 2 of 4: Submit KYC to open Agreement & Certificate.'
-              : 'Form 2 of 4 • Complete directly on the original SBH KYC document.'}
-          </span>
-        </div>
-
-        {/* User Login Guidance */}
-        {!user && (
-          <div className="w-full max-w-4xl mb-4 bg-blue-950/40 border border-blue-500/30 rounded-2xl p-4 flex items-center justify-between text-xs text-blue-200">
-            <div className="flex items-center space-x-3">
-              <Info className="w-5 h-5 text-blue-400 shrink-0" />
-              <span>
-                You are currently completing this document as a guest. You can still fill, submit and download your KYC PDF now, or log in to link it to your account.
-              </span>
-            </div>
-            <Link
-              to="/login"
-              className="ml-4 shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors"
-            >
-              Sign In
-            </Link>
-          </div>
-        )}
+        <OnboardingStepStrip
+          currentStep={2}
+          status={onboardingStatus}
+          rightText={
+            loadingExisting
+              ? 'Loading saved KYC...'
+              : 'Step 2 of 4 • Submit KYC to open Joint-Venture Agreement.'
+          }
+        />
 
         {/* Validation Errors Notice if any */}
         {validationErrors.length > 0 && (

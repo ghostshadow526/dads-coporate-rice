@@ -50,7 +50,7 @@ export default function Investment({ user, profile }: InvestmentProps) {
           getDocs(query(collection(db, 'certificateSubmissions'), where('uid', '==', user.uid))),
         ]);
 
-        const paid = !accessSnap.empty;
+        const paid = !accessSnap.empty || Boolean(profile?.isUpgraded);
         const contractDone = !contractSnap.empty || Boolean(profile?.contractCompleted);
         const kycDone = !kycSnap.empty || Boolean(profile?.kycCompleted);
         const agreementDone = !agreementSnap.empty || Boolean(profile?.agreementCompleted);

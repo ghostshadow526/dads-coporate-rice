@@ -240,8 +240,12 @@ const cleanStr = (val: string, maxLen = 250) => String(val || '').trim().slice(0
  * Save Joint-Venture Farming Agreement Submission to Firestore.
  */
 export async function saveAgreementSubmission(uid: string | null, data: AgreementFormData) {
+  if (!uid) {
+    throw new Error('Please sign in to submit and save your Joint-Venture Farming Agreement.');
+  }
+
   const submissionPayload = {
-    uid: uid || 'anonymous',
+    uid,
     effectiveDay: cleanStr(data.effectiveDay, 40),
     effectiveMonthYear: cleanStr(data.effectiveMonthYear, 80),
     partnerName: cleanStr(data.partnerName, 150),
@@ -260,14 +264,6 @@ export async function saveAgreementSubmission(uid: string | null, data: Agreemen
     status: 'submitted',
     submittedAt: Timestamp.now(),
   };
-
-  if (!uid) {
-    // Allow guest completion during guest KYC preview while returning a local submission reference
-    return {
-      id: `LOCAL-${Date.now().toString(36).toUpperCase()}`,
-      ...submissionPayload,
-    };
-  }
 
   let docRef;
   try {

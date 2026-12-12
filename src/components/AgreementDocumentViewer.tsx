@@ -30,9 +30,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import OnboardingStepStrip from './OnboardingStepStrip';
+import { useOnboardingStatus } from '../hooks/useOnboardingStatus';
 
 interface AgreementDocumentViewerProps {
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
   isPopup?: boolean;
   onClosePopup?: () => void;
@@ -55,6 +57,7 @@ export default function AgreementDocumentViewer({
   onDownloadKycPdf,
   kycSubmittedId,
 }: AgreementDocumentViewerProps) {
+  const onboardingStatus = useOnboardingStatus(user, profile);
   const [formData, setFormData] = useState<AgreementFormData>(initialAgreementFormData);
   const [submitting, setSubmitting] = useState(false);
   const [submittedData, setSubmittedData] = useState<{ id: string; submittedAt: Date } | null>(null);
@@ -193,11 +196,12 @@ export default function AgreementDocumentViewer({
 
     setSubmitting(true);
     try {
-      const submission = await saveAgreementSubmission(user ? user.uid : null, formData);
+      const submission = await saveAgreementSubmission(user.uid, formData);
       setSubmittedData({
         id: submission.id,
         submittedAt: new Date(),
       });
+      await onboardingStatus.refresh();
       setShowCertificatePopup(true);
       toast.success('Agreement signed! Opening your final Certificate of Investment...');
       if (onSubmitted) {
@@ -247,9 +251,9 @@ export default function AgreementDocumentViewer({
     } ${extra}`;
 
   return (
-    <div className={isPopup ? 'flex flex-col h-full bg-slate-900 text-slate-100' : 'min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans pt-20'}>
+    <div className={isPopup ? 'flex flex-col h-full bg-slate-900 text-slate-100' : 'bg-slate-900 text-slate-100 flex flex-col font-sans rounded-2xl overflow-hidden shadow-xl'}>
       {/* Sticky Top Control Bar */}
-      <section className={`bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 z-30 shadow-xl backdrop-blur-md ${isPopup ? 'sticky top-0' : 'sticky top-16'}`}>
+      <section className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 z-30 shadow-xl backdrop-blur-md sticky top-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             {/* Title */}
@@ -420,59 +424,12 @@ export default function AgreementDocumentViewer({
       {/* Main Scrollable Document Body */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-4 lg:px-8 py-6 flex flex-col items-center">
         {/* Four-Step Onboarding Flow Strip */}
-        <div className="w-full max-w-5xl mb-4 bg-slate-800/80 border border-white/10 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center flex-wrap gap-2">
-            <Link
-              to="/contract?onboarding=true"
-              onClick={onClosePopup}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-emerald-400 font-semibold transition-colors"
-            >
-              1. Contract Form
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/kyc?onboarding=true"
-              onClick={onClosePopup}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-emerald-400 font-semibold transition-colors"
-            >
-              2. KYC Form
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-bold">
-              3. JV Agreement
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/certificate"
-              onClick={onClosePopup}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              4. Certificate
-            </Link>
-          </div>
-          <span className="text-[11px] text-slate-400">
-            {loadingExisting ? 'Syncing your details...' : 'Fillable blanks are on Page 1, Page 2, and Page 6 (*).'}
-          </span>
-        </div>
-
-        {/* Guest Sign-in Banner */}
-        {!user && (
-          <div className="w-full max-w-4xl mb-4 bg-blue-950/40 border border-blue-500/30 rounded-2xl p-4 flex items-center justify-between text-xs text-blue-200">
-            <div className="flex items-center space-x-3">
-              <Info className="w-5 h-5 text-blue-400 shrink-0" />
-              <span>
-                You are viewing this Agreement as a guest. You can fill and download your signed 6-page PDF now, or sign in to link it to your investor profile.
-              </span>
-            </div>
-            <Link
-              to="/login"
-              onClick={onClosePopup}
-              className="ml-4 shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors"
-            >
-              Sign In
-            </Link>
-          </div>
-        )}
+        <OnboardingStepStrip
+          currentStep={3}
+          status={onboardingStatus}
+          onBeforeNavigate={onClosePopup}
+          rightText={loadingExisting ? 'Syncing your details...' : 'Fillable blanks are on Page 1, Page 2, and Page 6 (*).'}
+        />
 
         {/* Validation Errors */}
         {validationErrors.length > 0 && (

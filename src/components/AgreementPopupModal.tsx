@@ -8,7 +8,7 @@ import { AgreementFormData } from '../services/agreementPdfService';
 interface AgreementPopupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
   kycSubmittedId?: string;
   onDownloadKycPdf?: () => void;

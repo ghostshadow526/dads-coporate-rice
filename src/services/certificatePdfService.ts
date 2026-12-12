@@ -176,8 +176,12 @@ const cleanStr = (val: string, maxLen = 200) => String(val || '').trim().slice(0
  * Save Certificate of Investment submission to Firestore.
  */
 export async function saveCertificateSubmission(uid: string | null, data: CertificateFormData) {
+  if (!uid) {
+    throw new Error('Please sign in to submit and save your official Certificate of Investment.');
+  }
+
   const submissionPayload = {
-    uid: uid || 'anonymous',
+    uid,
     irCode: cleanStr(data.irCode, 60),
     investorName: cleanStr(data.investorName, 150),
     periodMonths: cleanStr(data.periodMonths, 40),
@@ -189,13 +193,6 @@ export async function saveCertificateSubmission(uid: string | null, data: Certif
     status: 'submitted',
     submittedAt: Timestamp.now(),
   };
-
-  if (!uid) {
-    return {
-      id: `CERT-${Date.now().toString(36).toUpperCase()}`,
-      ...submissionPayload,
-    };
-  }
 
   let docRef;
   try {

@@ -4,7 +4,7 @@ import { UserProfile } from '../types';
 import CertificateDocumentViewer from '../components/CertificateDocumentViewer';
 
 interface CertificateFormProps {
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
 }
 

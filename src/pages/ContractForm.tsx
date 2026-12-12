@@ -25,13 +25,16 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import OnboardingStepStrip from '../components/OnboardingStepStrip';
+import { useOnboardingStatus } from '../hooks/useOnboardingStatus';
 
 interface ContractFormProps {
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
 }
 
 export default function ContractForm({ user, profile }: ContractFormProps) {
+  const onboardingStatus = useOnboardingStatus(user, profile);
   const [searchParams] = useSearchParams();
   const isOnboarding = searchParams.get('onboarding') === 'true' || searchParams.get('flow') === 'onboarding';
   const [formData, setFormData] = useState<ContractFormData>(initialContractFormData);
@@ -138,6 +141,7 @@ export default function ContractForm({ user, profile }: ContractFormProps) {
         id: submission.id,
         submittedAt: new Date(),
       });
+      await onboardingStatus.refresh();
       setShowSuccessModal(true);
       toast.success('Contract form submitted! Proceeding to Step 2 (KYC Form).');
     } catch (error: any) {
@@ -194,9 +198,9 @@ export default function ContractForm({ user, profile }: ContractFormProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans pt-20">
+    <div className="bg-slate-900 text-slate-100 flex flex-col font-sans rounded-2xl overflow-hidden shadow-xl">
       {/* Top Banner & Control Bar */}
-      <section className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 sticky top-16 z-30 shadow-xl backdrop-blur-md">
+      <section className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10 sticky top-0 z-30 shadow-xl backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {/* Title & Trust Badges */}
@@ -305,55 +309,15 @@ export default function ContractForm({ user, profile }: ContractFormProps) {
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-4 lg:px-8 py-6 flex flex-col items-center">
         {/* Four-Step Onboarding Flow Strip */}
-        <div className="w-full max-w-5xl mb-4 bg-slate-800/80 border border-white/10 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-green-600 text-white font-bold">
-              1. Contract Form
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to={isOnboarding ? '/kyc?onboarding=true' : '/kyc'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              2. KYC Form
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/agreement"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              3. JV Agreement
-            </Link>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <Link
-              to="/certificate"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold transition-colors"
-            >
-              4. Certificate
-            </Link>
-          </div>
-          <span className="text-[11px] text-slate-400">
-            {loadingExisting ? 'Checking saved submission...' : 'Fill out the blank lines directly on the form below.'}
-          </span>
-        </div>
-
-        {/* User Login Guidance */}
-        {!user && (
-          <div className="w-full max-w-4xl mb-4 bg-blue-950/40 border border-blue-500/30 rounded-2xl p-4 flex items-center justify-between text-xs text-blue-200">
-            <div className="flex items-center space-x-3">
-              <Info className="w-5 h-5 text-blue-400 shrink-0" />
-              <span>
-                Sign in to save your completed Investment Contract Form to your account before moving on to the KYC Form.
-              </span>
-            </div>
-            <Link
-              to="/login"
-              className="ml-4 shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors"
-            >
-              Sign In
-            </Link>
-          </div>
-        )}
+        <OnboardingStepStrip
+          currentStep={1}
+          status={onboardingStatus}
+          rightText={
+            loadingExisting
+              ? 'Checking saved submission...'
+              : 'Step 1 of 4 • Fill out the blank lines directly on the form below.'
+          }
+        />
 
         {/* Validation Errors Notice */}
         {validationErrors.length > 0 && (

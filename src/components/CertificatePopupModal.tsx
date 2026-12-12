@@ -8,7 +8,7 @@ import { CertificateFormData } from '../services/certificatePdfService';
 interface CertificatePopupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
   agreementSubmittedId?: string;
   onDownloadAgreementPdf?: () => void;

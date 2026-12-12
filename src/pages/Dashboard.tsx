@@ -23,9 +23,11 @@ import {
   Home,
   Wallet,
   Award,
-  DollarSign
+  DollarSign,
+  Lock
 } from 'lucide-react';
 import { generateInvestmentPDF, generateReceiptPDF, generateTrainingPassPDF, generateConstitutionPDF, generateByeLawsPDF } from '../services/pdfService';
+import { useOnboardingStatus } from '../hooks/useOnboardingStatus';
 import { format } from 'date-fns';
 import { handleFirestoreError, OperationType } from '../services/errorService';
 import { 
@@ -62,6 +64,7 @@ export default function Dashboard({ user, profile }: DashboardProps) {
   const [processingDue, setProcessingDue] = useState(false);
 
   const [currentProfile, setCurrentProfile] = useState<UserProfile | null>(profile);
+  const onboardingStatus = useOnboardingStatus(user, currentProfile || profile);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
@@ -536,106 +539,226 @@ export default function Dashboard({ user, profile }: DashboardProps) {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-8"
             >
+              {!onboardingStatus.loading && !onboardingStatus.hasPaidAccessFee && (
+                <div className="bg-amber-50 border border-amber-200 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <Lock className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="font-bold text-amber-950 text-sm uppercase">
+                        Investment Onboarding Documents Locked
+                      </h3>
+                      <p className="text-xs text-amber-800 mt-1">
+                        Pay the one-time <strong>₦5,000 Investment Access Fee</strong> on the Invest page to unlock your onboarding forms in sequence: 1. Contract Form → 2. KYC Form → 3. JV Agreement → 4. Certificate of Investment.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/invest"
+                    className="shrink-0 bg-green-700 hover:bg-green-800 text-white font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-sm text-center"
+                  >
+                    Pay ₦5,000 & Unlock
+                  </Link>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {/* Official Contract Document (Form 1) */}
-                <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col">
+                <div className={`bg-white p-8 rounded-3xl border shadow-sm flex flex-col ${onboardingStatus.hasPaidAccessFee ? 'border-gray-100' : 'border-gray-200 bg-gray-50/70 opacity-80'}`}>
                   <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-6">
-                    <FileText className="text-emerald-700 w-6 h-6" />
+                    {onboardingStatus.hasPaidAccessFee ? (
+                      <FileText className="text-emerald-700 w-6 h-6" />
+                    ) : (
+                      <Lock className="text-gray-400 w-6 h-6" />
+                    )}
                   </div>
-                  <div className="flex items-center space-x-2 mb-2">
+                  <div className="flex items-center flex-wrap gap-2 mb-2">
                     <h3 className="font-bold text-gray-900">1. SBH Contract Form</h3>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded-full uppercase">
-                      Form 1 • Fillable
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                      onboardingStatus.hasContract
+                        ? 'bg-green-100 text-green-700'
+                        : onboardingStatus.hasPaidAccessFee
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-gray-200 text-gray-600'
+                    }`}>
+                      {onboardingStatus.hasContract ? 'Completed ✓' : onboardingStatus.hasPaidAccessFee ? 'Step 1 • Unlocked' : 'Locked'}
                     </span>
                   </div>
                   <p className="text-gray-500 text-sm mb-6 flex-grow">
-                    Official Salvage Biz-Hub Nig Ltd Rice Farming Investment (EOP) Contract Form. Complete first after access fee.
+                    Official Salvage Biz-Hub Nig Ltd Rice Farming Investment (EOP) Contract Form. Required first after the ₦5,000 fee.
                   </p>
                   <div className="flex flex-col gap-2">
-                    <Link 
-                      to="/contract"
-                      className="w-full bg-green-700 text-white py-3 rounded-xl font-bold hover:bg-green-800 transition-all flex items-center justify-center space-x-2 shadow-md"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>Open & Fill Contract Form</span>
-                    </Link>
+                    {onboardingStatus.hasPaidAccessFee ? (
+                      <Link
+                        to="/contract?onboarding=true"
+                        className="w-full bg-green-700 text-white py-3 rounded-xl font-bold hover:bg-green-800 transition-all flex items-center justify-center space-x-2 shadow-md"
+                      >
+                        <FileText className="w-4 h-4" />
+                        <span>{onboardingStatus.hasContract ? 'Review / Download Contract' : 'Open & Fill Contract Form'}</span>
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/invest"
+                        className="w-full bg-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-300 transition-all flex items-center justify-center space-x-2"
+                      >
+                        <Lock className="w-4 h-4" />
+                        <span>Pay ₦5,000 Fee First</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
 
                 {/* Official KYC Document (Form 2) */}
-                <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col">
-                  <div className="w-12 h-12 bg-green-50 rounded-2xl flex items-center justify-center mb-6">
-                    <ShieldCheck className="text-green-600 w-6 h-6" />
-                  </div>
-                  <div className="flex items-center space-x-2 mb-2">
-                    <h3 className="font-bold text-gray-900">2. SBH KYC Form</h3>
-                    <span className="text-[10px] bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded-full uppercase">
-                      Form 2 • Fillable
-                    </span>
-                  </div>
-                  <p className="text-gray-500 text-sm mb-6 flex-grow">
-                    Official Salvage Biz-Hub Nig Ltd Know Your Customer (KYC) Document. Complete second or download.
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    <Link 
-                      to="/kyc"
-                      className="w-full bg-brand-orange text-white py-3 rounded-xl font-bold hover:bg-brand-orange/90 transition-all flex items-center justify-center space-x-2 shadow-md"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>Open & Fill KYC Document</span>
-                    </Link>
-                  </div>
-                </div>
+                {(() => {
+                  const unlocked = onboardingStatus.hasPaidAccessFee && onboardingStatus.hasContract;
+                  return (
+                    <div className={`bg-white p-8 rounded-3xl border shadow-sm flex flex-col ${unlocked ? 'border-gray-100' : 'border-gray-200 bg-gray-50/70 opacity-80'}`}>
+                      <div className="w-12 h-12 bg-green-50 rounded-2xl flex items-center justify-center mb-6">
+                        {unlocked ? (
+                          <ShieldCheck className="text-green-600 w-6 h-6" />
+                        ) : (
+                          <Lock className="text-gray-400 w-6 h-6" />
+                        )}
+                      </div>
+                      <div className="flex items-center flex-wrap gap-2 mb-2">
+                        <h3 className="font-bold text-gray-900">2. SBH KYC Form</h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          onboardingStatus.hasKyc
+                            ? 'bg-green-100 text-green-700'
+                            : unlocked
+                              ? 'bg-orange-100 text-orange-700'
+                              : 'bg-gray-200 text-gray-600'
+                        }`}>
+                          {onboardingStatus.hasKyc ? 'Completed ✓' : unlocked ? 'Step 2 • Unlocked' : 'Locked'}
+                        </span>
+                      </div>
+                      <p className="text-gray-500 text-sm mb-6 flex-grow">
+                        Official Salvage Biz-Hub Nig Ltd Know Your Customer (KYC) Document. Unlocks after Contract Form submission.
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {unlocked ? (
+                          <Link
+                            to="/kyc?onboarding=true"
+                            className="w-full bg-brand-orange text-white py-3 rounded-xl font-bold hover:bg-brand-orange/90 transition-all flex items-center justify-center space-x-2 shadow-md"
+                          >
+                            <FileText className="w-4 h-4" />
+                            <span>{onboardingStatus.hasKyc ? 'Review / Download KYC' : 'Open & Fill KYC Document'}</span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full bg-gray-200 text-gray-500 py-3 rounded-xl font-bold flex items-center justify-center space-x-2 cursor-not-allowed"
+                          >
+                            <Lock className="w-4 h-4" />
+                            <span>Complete Step 1 First</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Official Joint-Venture Farming Agreement (Form 3) */}
-                <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col">
-                  <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-6">
-                    <FileText className="text-emerald-700 w-6 h-6" />
-                  </div>
-                  <div className="flex items-center space-x-2 mb-2">
-                    <h3 className="font-bold text-gray-900">3. Joint-Venture Agreement</h3>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded-full uppercase">
-                      Form 3 • 6 Pages
-                    </span>
-                  </div>
-                  <p className="text-gray-500 text-sm mb-6 flex-grow">
-                    Official Salvage Biz-Hub Nig Ltd 6-Page Joint-Venture Farming Agreement signed after KYC.
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    <Link 
-                      to="/agreement"
-                      className="w-full bg-emerald-700 text-white py-3 rounded-xl font-bold hover:bg-emerald-800 transition-all flex items-center justify-center space-x-2 shadow-md"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>Open & Sign Agreement</span>
-                    </Link>
-                  </div>
-                </div>
+                {(() => {
+                  const unlocked = onboardingStatus.hasPaidAccessFee && onboardingStatus.hasContract && onboardingStatus.hasKyc;
+                  return (
+                    <div className={`bg-white p-8 rounded-3xl border shadow-sm flex flex-col ${unlocked ? 'border-gray-100' : 'border-gray-200 bg-gray-50/70 opacity-80'}`}>
+                      <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-6">
+                        {unlocked ? (
+                          <FileText className="text-emerald-700 w-6 h-6" />
+                        ) : (
+                          <Lock className="text-gray-400 w-6 h-6" />
+                        )}
+                      </div>
+                      <div className="flex items-center flex-wrap gap-2 mb-2">
+                        <h3 className="font-bold text-gray-900">3. Joint-Venture Agreement</h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          onboardingStatus.hasAgreement
+                            ? 'bg-green-100 text-green-700'
+                            : unlocked
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-gray-200 text-gray-600'
+                        }`}>
+                          {onboardingStatus.hasAgreement ? 'Signed ✓' : unlocked ? 'Step 3 • Unlocked' : 'Locked'}
+                        </span>
+                      </div>
+                      <p className="text-gray-500 text-sm mb-6 flex-grow">
+                        Official Salvage Biz-Hub Nig Ltd 6-Page Joint-Venture Farming Agreement signed after KYC.
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {unlocked ? (
+                          <Link
+                            to="/agreement"
+                            className="w-full bg-emerald-700 text-white py-3 rounded-xl font-bold hover:bg-emerald-800 transition-all flex items-center justify-center space-x-2 shadow-md"
+                          >
+                            <FileText className="w-4 h-4" />
+                            <span>{onboardingStatus.hasAgreement ? 'Review / Download Agreement' : 'Open & Sign Agreement'}</span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full bg-gray-200 text-gray-500 py-3 rounded-xl font-bold flex items-center justify-center space-x-2 cursor-not-allowed"
+                          >
+                            <Lock className="w-4 h-4" />
+                            <span>Complete Step 2 First</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Official Certificate of Investment (Form 4) */}
-                <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col">
-                  <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-6">
-                    <Award className="text-amber-600 w-6 h-6" />
-                  </div>
-                  <div className="flex items-center space-x-2 mb-2">
-                    <h3 className="font-bold text-gray-900">4. Investment Certificate</h3>
-                    <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full uppercase">
-                      Form 4 • Final
-                    </span>
-                  </div>
-                  <p className="text-gray-500 text-sm mb-6 flex-grow">
-                    Official Salvage Biz-Hub Nig Ltd Certificate of Investment issued after completing the Agreement.
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    <Link 
-                      to="/certificate"
-                      className="w-full bg-amber-600 text-white py-3 rounded-xl font-bold hover:bg-amber-700 transition-all flex items-center justify-center space-x-2 shadow-md"
-                    >
-                      <Award className="w-4 h-4" />
-                      <span>Open Certificate Form</span>
-                    </Link>
-                  </div>
-                </div>
+                {(() => {
+                  const unlocked = onboardingStatus.hasPaidAccessFee && onboardingStatus.hasContract && onboardingStatus.hasKyc && onboardingStatus.hasAgreement;
+                  return (
+                    <div className={`bg-white p-8 rounded-3xl border shadow-sm flex flex-col ${unlocked ? 'border-gray-100' : 'border-gray-200 bg-gray-50/70 opacity-80'}`}>
+                      <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center mb-6">
+                        {unlocked ? (
+                          <Award className="text-amber-600 w-6 h-6" />
+                        ) : (
+                          <Lock className="text-gray-400 w-6 h-6" />
+                        )}
+                      </div>
+                      <div className="flex items-center flex-wrap gap-2 mb-2">
+                        <h3 className="font-bold text-gray-900">4. Investment Certificate</h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          onboardingStatus.hasCertificate
+                            ? 'bg-green-100 text-green-700'
+                            : unlocked
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-gray-200 text-gray-600'
+                        }`}>
+                          {onboardingStatus.hasCertificate ? 'Issued ✓' : unlocked ? 'Step 4 • Unlocked' : 'Locked'}
+                        </span>
+                      </div>
+                      <p className="text-gray-500 text-sm mb-6 flex-grow">
+                        Official Salvage Biz-Hub Nig Ltd Certificate of Investment issued after completing the Agreement.
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {unlocked ? (
+                          <Link
+                            to="/certificate"
+                            className="w-full bg-amber-600 text-white py-3 rounded-xl font-bold hover:bg-amber-700 transition-all flex items-center justify-center space-x-2 shadow-md"
+                          >
+                            <Award className="w-4 h-4" />
+                            <span>{onboardingStatus.hasCertificate ? 'Review / Download Certificate' : 'Open Certificate Form'}</span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full bg-gray-200 text-gray-500 py-3 rounded-xl font-bold flex items-center justify-center space-x-2 cursor-not-allowed"
+                          >
+                            <Lock className="w-4 h-4" />
+                            <span>Complete Step 3 First</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Constitution & Bye-Laws */}
                 <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm flex flex-col">

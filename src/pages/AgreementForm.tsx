@@ -4,7 +4,7 @@ import { UserProfile } from '../types';
 import AgreementDocumentViewer from '../components/AgreementDocumentViewer';
 
 interface AgreementFormProps {
-  user: FirebaseUser | null;
+  user: FirebaseUser;
   profile: UserProfile | null;
 }
 
