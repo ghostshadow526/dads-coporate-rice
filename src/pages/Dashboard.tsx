@@ -41,6 +41,7 @@ import {
 } from 'recharts';
 import { toast } from 'sonner';
 import FundWallet from '../components/FundWallet';
+import InvestmentGrowthSummaryCard from '../components/InvestmentGrowthSummaryCard';
 import { ensureWalletBalanceOrPay } from '../services/walletGuard';
 
 interface DashboardProps {
@@ -400,6 +401,20 @@ export default function Dashboard({ user, profile }: DashboardProps) {
                   <h3 className="text-base font-bold text-gray-900">{registrations.length} Registered</h3>
                 </div>
               </div>
+
+              {/* AI Investment Growth & Maturity Summary */}
+              <InvestmentGrowthSummaryCard
+                investments={investments}
+                walletBalance={currentProfile?.walletBalance ?? profile?.walletBalance ?? 0}
+                cooperativeActive={Boolean(cooperative && cooperative.status === 'active')}
+                onboardingCompleted={
+                  onboardingStatus.hasPaidAccessFee &&
+                  onboardingStatus.hasContract &&
+                  onboardingStatus.hasKyc &&
+                  onboardingStatus.hasAgreement &&
+                  onboardingStatus.hasCertificate
+                }
+              />
 
               {/* Charts & Activity */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

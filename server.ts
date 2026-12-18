@@ -7,6 +7,8 @@ import crypto from "crypto";
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
 import dotenv from "dotenv";
+import { GoogleGenAI } from "@google/genai";
+import { computePortfolioMetrics } from "./src/utils/investmentMetrics.ts";
 
 // Load environment variables from .env.local
 dotenv.config({ path: ".env.local" });
@@ -460,6 +462,217 @@ async function startServer() {
     } catch (error: any) {
       console.error("Error verifying payment:", error.response?.data || error.message);
       res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // 4. AI Investment Growth & Maturity Summary API
+  const getGeminiClient = () => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) return null;
+    return new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
+  };
+
+  app.post("/api/ai/investment-summary", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization || "";
+      const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (!tokenMatch) {
+        return res.status(401).json({ error: "Authentication required to generate your investment summary." });
+      }
+
+      let decodedToken: admin.auth.DecodedIdToken;
+      try {
+        decodedToken = await admin.auth().verifyIdToken(tokenMatch[1]);
+      } catch (authErr: any) {
+        console.warn("Invalid Firebase ID token on /api/ai/investment-summary:", authErr?.message);
+        return res.status(401).json({ error: "Your session has expired. Please sign in again." });
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: "AI summary service is unavailable because GEMINI_API_KEY is not configured in Settings > Secrets.",
+        });
+      }
+
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const rawInvestments = Array.isArray(body.investments) ? body.investments.slice(0, 50) : [];
+
+      // Sanitize to non-PII portfolio figures only before computing metrics or calling Gemini
+      const sanitizedInvestments = rawInvestments.map((item: any, idx: number) => ({
+        id: typeof item?.id === "string" ? item.id.slice(0, 64) : `inv_${idx + 1}`,
+        plan: typeof item?.plan === "string" ? item.plan.slice(0, 80) : "Standard Plan (12 Months)",
+        slots: Math.max(0, Math.min(100000, Number(item?.slots) || 0)),
+        amount: Math.max(0, Math.min(1_000_000_000, Number(item?.amount) || 0)),
+        status: typeof item?.status === "string" ? item.status.slice(0, 24) : "active",
+        createdAt: typeof item?.createdAt === "string" ? item.createdAt : new Date().toISOString(),
+      }));
+
+      const walletBalance = Math.max(0, Math.min(1_000_000_000, Number(body.walletBalance) || 0));
+      const cooperativeActive = Boolean(body.cooperativeActive);
+      const onboardingCompleted = Boolean(body.onboardingCompleted);
+
+      const metrics = computePortfolioMetrics(sanitizedInvestments);
+
+      const portfolioSnapshot = {
+        investorId: decodedToken.uid,
+        asOfDate: new Date().toISOString().split("T")[0],
+        currency: "NGN",
+        platformTerms: {
+          slotPriceNgn: 10000,
+          roiRateEvery6MonthsPct: 38,
+          partialMaturityIntervalMonths: 6,
+          insuranceCoverage: "100% AIICO insured with refund protection",
+        },
+        accountContext: {
+          walletBalanceNgn: walletBalance,
+          cooperativeMember: cooperativeActive,
+          onboardingDocumentsCompleted: onboardingCompleted,
+        },
+        portfolioTotals: {
+          totalInvestments: metrics.totalInvestments,
+          activeCount: metrics.activeCount,
+          completedCount: metrics.completedCount,
+          pendingCount: metrics.pendingCount,
+          totalSlots: metrics.totalSlots,
+          totalPrincipalNgn: metrics.totalPrincipal,
+          estimatedAccruedRoiToDateNgn: metrics.estimatedAccruedRoi,
+          totalProjectedRoiNgn: metrics.totalProjectedRoi,
+          projectedFinalMaturityValueNgn: metrics.projectedFinalMaturityValue,
+          nextSixMonthPayoutEstimateNgn: metrics.nextSixMonthPayoutEstimate,
+          nextMilestoneDate: metrics.nextMilestoneDateIso,
+          finalMaturityDate: metrics.finalMaturityDateIso,
+          overallMaturityProgressPct: metrics.overallProgressPct,
+        },
+        investments: metrics.schedules.map((s) => ({
+          plan: s.plan,
+          slots: s.slots,
+          principalNgn: s.principal,
+          status: s.status,
+          tenureMonths: s.tenureMonths,
+          startDate: s.startDateIso.split("T")[0],
+          partialMaturityDate: s.partialMaturityDateIso.split("T")[0],
+          nextMilestoneDate: s.nextMilestoneDateIso.split("T")[0],
+          finalMaturityDate: s.finalMaturityDateIso.split("T")[0],
+          roiPer6MonthsNgn: s.roiPerSixMonths,
+          totalProjectedRoiNgn: s.totalProjectedRoi,
+          projectedTotalPayoutNgn: s.projectedTotalPayout,
+          estimatedAccruedRoiNgn: s.estimatedAccruedRoi,
+          progressPct: s.progressPct,
+          daysUntilNextMilestone: s.daysUntilNextMilestone,
+          daysUntilFinalMaturity: s.daysUntilFinalMaturity,
+        })),
+      };
+
+      const systemInstruction =
+        "You are an agribusiness investment analyst for Salvage Biz-Hub Nig Ltd. " +
+        "Summarize the authenticated investor's rice farming portfolio growth and maturity schedule in clear, encouraging, accurate plain English. " +
+        "Use ONLY the exact NGN figures, percentages, slot counts, and dates provided in the JSON input—never invent numbers. " +
+        "Explain 6-month partial maturity (38% ROI per 6-month cycle) versus full plan maturity (12, 18, or 24 months). " +
+        "If the investor has 0 active investments yet, clearly explain how their NGN 10,000/slot options, 38% 6-month ROI, and onboarding/wallet readiness position them to start.";
+
+      const callGeminiWithRetry = async () => {
+        const maxAttempts = 2;
+        let lastError: any;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          try {
+            return await ai.interactions.create({
+              model: "gemini-4-hydrogen",
+              system_instruction: systemInstruction,
+              input: `Analyze this investor portfolio JSON and produce a structured growth and maturity summary:\n${JSON.stringify(portfolioSnapshot)}`,
+              store: false,
+              response_format: {
+                type: "text",
+                mime_type: "application/json",
+                schema: {
+                  type: "object",
+                  properties: {
+                    headline: {
+                      type: "string",
+                      description: "Concise 6 to 12 word headline summarizing current portfolio growth and maturity outlook.",
+                    },
+                    executiveSummary: {
+                      type: "string",
+                      description: "2 to 3 sentences summarizing total principal, accrued growth, and overall progress toward maturity.",
+                    },
+                    growthBreakdown: {
+                      type: "string",
+                      description: "2 to 3 sentences breaking down 38% 6-month ROI cycles, slots held, and earned vs projected returns.",
+                    },
+                    maturityOutlook: {
+                      type: "string",
+                      description: "2 to 3 sentences covering the upcoming 6-month partial maturity date/payout and final maturity date/total value.",
+                    },
+                    nextMilestoneLabel: {
+                      type: "string",
+                      description: "Short status label such as 'Next 6-Mo Payout in 45 Days' or 'Ready to Open First Slot'.",
+                    },
+                    actionItems: {
+                      type: "array",
+                      items: { type: "string" },
+                      description: "2 to 3 concise, practical next steps tailored to their current balance, onboarding status, and maturity dates.",
+                    },
+                  },
+                  required: [
+                    "headline",
+                    "executiveSummary",
+                    "growthBreakdown",
+                    "maturityOutlook",
+                    "nextMilestoneLabel",
+                    "actionItems",
+                  ],
+                },
+              },
+            });
+          } catch (err: any) {
+            lastError = err;
+            const code = Number(err?.status);
+            const isTransient = !code || code === 429 || code >= 500;
+            if (!isTransient || attempt >= maxAttempts) {
+              throw err;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+          }
+        }
+        throw lastError;
+      };
+
+      const interaction = await callGeminiWithRetry();
+
+      const rawText = interaction.output_text?.trim();
+      if (!rawText) {
+        return res.status(502).json({ error: "AI returned an empty response. Please try again." });
+      }
+
+      const parsedSummary = JSON.parse(rawText);
+
+      res.json({
+        summary: parsedSummary,
+        metrics,
+        model: "gemini-4-hydrogen",
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error("AI investment summary error:", error?.status || "", error?.message || error);
+      const statusCode = Number(error?.status) || 500;
+
+      if (statusCode === 400 || statusCode === 403) {
+        return res.status(statusCode).json({
+          error: "Unable to authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.",
+        });
+      }
+      if (statusCode === 429) {
+        return res.status(429).json({
+          error: "AI summary rate limit reached. Please wait a moment and try again.",
+        });
+      }
+
+      res.status(500).json({
+        error: "Failed to generate AI investment summary. Please try again shortly.",
+      });
     }
   });
 

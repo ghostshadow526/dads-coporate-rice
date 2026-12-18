@@ -1,5 +1,8 @@
 {
   "name": "salvagebizhub",
   "description": "A public-facing web platform for salvagebizhub, featuring investments, cooperative membership, rice sales, and training programs.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
